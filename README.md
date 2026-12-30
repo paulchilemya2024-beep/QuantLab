@@ -1,6 +1,6 @@
 # QuantLab | Quantitative Research & Backtesting
 
-**v0.3 — Financial machine learning and chronological forecast evaluation.**
+**v0.4 — Multi-asset portfolio optimization, allocation and tail risk.**
 
 An educational research platform for studying financial time series, machine learning evaluation, portfolio risk, and execution assumptions. No live trading. The v0.1 backtest uses fictional prices by default. The v0.2 research module includes a small documented Federal Reserve H.10 spot FX excerpt, separate from the backtest. No claims of predictive edge or live market performance.
 
@@ -14,9 +14,10 @@ py -m quantlab --out reports/demo
 py -m quantlab --cost-bps 25 --out reports/higher_cost
 py -m quantlab.research --out reports/research
 py -m quantlab.ml --out reports/ml
+py -m quantlab.portfolio --out reports/portfolio
 ```
 
-On Linux/macOS replace `py` with `python3`. No external packages required for core v0.3. Reports include SHA-256 provenance, period-level simulated trades and equity for strategy and benchmark, forecast records and JSON summaries. Output files are regenerated on each run in the selected directory.
+On Linux/macOS replace `py` with `python3`. No external packages required for core v0.4. Reports include SHA-256 provenance, period-level simulated trades and equity for strategy and benchmark, forecast records and JSON summaries. Output files are regenerated on each run in the selected directory.
 
 To use legitimate historical data you have authorization to use:
 
@@ -57,7 +58,7 @@ The passive benchmark begins on the same date and pays the same entry cost. Cash
 | 1 (v0.1) | Prices, returns, signals, look-ahead bias, costs, risk metrics | Deterministic baseline and tests |
 | 2 (v0.2) | Historical FX observations, missing data, exploratory statistics, correlations | Data-quality and research report |
 | 3 (v0.3) | Regression, forward labels, leakage, classical ML | Expanding-window forecast baselines |
-| 4 | Portfolio construction, covariance, drawdown, Sharpe, stress tests | Multi-asset risk engine |
+| 4 (v0.4) | Portfolio construction, covariance, drawdown, Sharpe, stress tests | Multi-asset risk engine |
 | 5 | Slippage, turnover, liquidity, robustness, experiment tracking | Research report with honest limitations |
 | 6 | Reproducible pipelines and CI, interactive research dashboard | Portfolio-ready system |
 
@@ -79,3 +80,11 @@ py -m quantlab.ml --xgboost --out reports/ml_xgb
 ```
 
 The core implementation requires no libraries. XGBoost is optional and the additional comparison is configured in CI. To analyze your own authorized longer dataset, pass `--csv` using the same `date,EUR_USD,GBP_USD` schema. Do not treat the fixed historical example as proof of present-day predictive edge.
+
+## v0.4: Portfolio construction and risk
+
+The historical sample now joins EUR/USD, GBP/USD and AUD/USD by exact date. The portfolio research command estimates arithmetic mean returns and sample covariance on a trailing 120-interval window, excluding the interval ending at the allocation origin. It rebalances every 20 evaluation intervals, comparing equal weight, global minimum variance and mean-variance utility (risk aversion gamma=5) on a 5%-increment long-only fully-invested grid. The optimizer is exhaustive **on the grid**, not a continuous quadratic-programming solver; 231 candidate allocations are considered. The equally weighted benchmark uses exact thirds and is not restricted to the grid. Weights drift between rebalances, and turnover is half the L1 weight change (initial exposure costs one unit). A 10-bps proxy fee per one-way notional traded is deducted before returns; no terminal liquidation, FX interest/carry, leverage, shorting, or fill/price availability model. The study is an illustrative retrospective spot mark-to-mark experiment, not executable strategy evidence.
+
+Risk reports include the initial training-window efficient frontier (non-dominated grid points), one-interval historical 95% VaR and fractional-tail expected shortfall, normal Monte Carlo (seeded 5,000 scenarios per rebalance/strategy), realized gross-loss exceedances at each rebalance only, hypothetical stress shocks, cost/turnover, drawdown and equity. Annualization assumes 252 comparable intervals. Outputs include `paths.csv`, `efficient_frontier.csv`, `risk_forecasts.csv`, `rebalance_audit.json` and `summary.json`, with training cutoffs and input hashes. Historical VaR uses the empirical nearest-rank loss quantile; ES averages the worst tail mass with fractional boundary weight. Simulated normal tails assume a fixed distribution and can understate extreme loss risk. The very small breach sample does not support calibration conclusions. For user data use `--csv` with `date,EUR_USD,GBP_USD,AUD_USD`; discontinuous aligned returns are rejected rather than silently treating missing intervals as zero. See [Lesson 4](lessons/04_portfolio_risk.md).
+
+See the [v0.4 portfolio report](examples/PORTFOLIO_REPORT.md) for 380 evaluation intervals, initial frontier and tail risk estimates, and 10 versus 25 bps cost sensitivity. All three portfolios lost money in this historical excerpt. The minimum-variance allocation reduced observed volatility; the mean-variance utility model underperformed. These are conditional research findings, not investment recommendations.

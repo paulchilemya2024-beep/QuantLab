@@ -48,12 +48,14 @@ def merge_fred(eur_path, gbp_path):
     return {d: (eur.get(d, (None,))[0], gbp.get(d, (None,))[0]) for d in common_span}
 
 
-def align_returns(rows):
+def align_returns(rows, assets=ASSETS):
     """Skip shared closures, reset on one-sided missing values. Never forward-fill."""
     records, previous = [], None
-    missing = [0, 0]
+    missing = [0] * len(assets)
     shared, partial, long_gap = 0, 0, 0
     for d, values in sorted(rows.items()):
+        if len(values) != len(assets):
+            raise ValueError('Observation dimension does not match asset names')
         for i, v in enumerate(values):
             missing[i] += v is None
         if all(v is None for v in values):
@@ -72,12 +74,12 @@ def align_returns(rows):
                 simple = [n / o - 1 for n, o in zip(values, old)]
                 logs = [math.log(n / o) for n, o in zip(values, old)]
                 records.append({'start': str(old_date), 'end': str(d), 'calendar_days': gap,
-                                'EUR_USD_return': simple[0], 'GBP_USD_return': simple[1],
-                                'EUR_USD_log_return': logs[0], 'GBP_USD_log_return': logs[1]})
+                                **{f'{a}_return': r for a,r in zip(assets,simple)},
+                                **{f'{a}_log_return': r for a,r in zip(assets,logs)}})
         previous = (d, values)
     if len(records) < 3:
         raise ValueError('At least three aligned returns required')
-    quality = {'input_dates': len(rows), 'missing_per_asset': dict(zip(ASSETS, missing)),
+    quality = {'input_dates': len(rows), 'missing_per_asset': dict(zip(assets, missing)),
                'shared_missing_dates': shared, 'partial_missing_dates': partial,
                'excluded_gaps_over_4_days': long_gap, 'aligned_returns': len(records),
                'first_observation': str(min(rows)), 'last_observation': str(max(rows))}

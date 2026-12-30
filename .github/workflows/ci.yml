@@ -15,6 +15,7 @@ jobs:
       - run: python -m quantlab --out reports/ci
       - run: python -m quantlab.research --out reports/ci_research
       - run: python -m quantlab.ml --out reports/ci_ml
+      - run: python -m quantlab.portfolio --out reports/ci_portfolio
   optional-xgboost:
     runs-on: ubuntu-latest
     steps:
