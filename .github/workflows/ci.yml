@@ -14,3 +14,13 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -m quantlab --out reports/ci
       - run: python -m quantlab.research --out reports/ci_research
+      - run: python -m quantlab.ml --out reports/ci_ml
+  optional-xgboost:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-optional.txt
+      - run: python -m quantlab.ml --xgboost --out reports/ci_xgb
