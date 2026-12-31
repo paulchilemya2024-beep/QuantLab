@@ -1,6 +1,6 @@
 # QuantLab | Quantitative Research & Backtesting
 
-**v0.4 — Multi-asset portfolio optimization, allocation and tail risk.**
+**v0.5 — Distinct-period robustness, factor exposure, rolling risk and execution sensitivity.**
 
 An educational research platform for studying financial time series, machine learning evaluation, portfolio risk, and execution assumptions. No live trading. The v0.1 backtest uses fictional prices by default. The v0.2 research module includes a small documented Federal Reserve H.10 spot FX excerpt, separate from the backtest. No claims of predictive edge or live market performance.
 
@@ -15,9 +15,10 @@ py -m quantlab --cost-bps 25 --out reports/higher_cost
 py -m quantlab.research --out reports/research
 py -m quantlab.ml --out reports/ml
 py -m quantlab.portfolio --out reports/portfolio
+py -m quantlab.robustness --out reports/robustness
 ```
 
-On Linux/macOS replace `py` with `python3`. No external packages required for core v0.4. Reports include SHA-256 provenance, period-level simulated trades and equity for strategy and benchmark, forecast records and JSON summaries. Output files are regenerated on each run in the selected directory.
+On Linux/macOS replace `py` with `python3`. No external packages required for core v0.5. Reports include SHA-256 provenance, period-level simulated trades and equity for strategy and benchmark, forecast records and JSON summaries. Output files are regenerated on each run in the selected directory.
 
 To use legitimate historical data you have authorization to use:
 
@@ -59,7 +60,7 @@ The passive benchmark begins on the same date and pays the same entry cost. Cash
 | 2 (v0.2) | Historical FX observations, missing data, exploratory statistics, correlations | Data-quality and research report |
 | 3 (v0.3) | Regression, forward labels, leakage, classical ML | Expanding-window forecast baselines |
 | 4 (v0.4) | Portfolio construction, covariance, drawdown, Sharpe, stress tests | Multi-asset risk engine |
-| 5 | Slippage, turnover, liquidity, robustness, experiment tracking | Research report with honest limitations |
+| 5 (v0.5) | Factor exposure, regime diagnostics, rolling risk, bootstrap, cost sensitivity | Distinct-period research report |
 | 6 | Reproducible pipelines and CI, interactive research dashboard | Portfolio-ready system |
 
 Read [Lesson 1](lessons/01_foundations.md) before extending the code. Reproducibility and credible negative results are more valuable than a deceptively profitable backtest.
@@ -88,3 +89,17 @@ The historical sample now joins EUR/USD, GBP/USD and AUD/USD by exact date. The 
 Risk reports include the initial training-window efficient frontier (non-dominated grid points), one-interval historical 95% VaR and fractional-tail expected shortfall, normal Monte Carlo (seeded 5,000 scenarios per rebalance/strategy), realized gross-loss exceedances at each rebalance only, hypothetical stress shocks, cost/turnover, drawdown and equity. Annualization assumes 252 comparable intervals. Outputs include `paths.csv`, `efficient_frontier.csv`, `risk_forecasts.csv`, `rebalance_audit.json` and `summary.json`, with training cutoffs and input hashes. Historical VaR uses the empirical nearest-rank loss quantile; ES averages the worst tail mass with fractional boundary weight. Simulated normal tails assume a fixed distribution and can understate extreme loss risk. The very small breach sample does not support calibration conclusions. For user data use `--csv` with `date,EUR_USD,GBP_USD,AUD_USD`; discontinuous aligned returns are rejected rather than silently treating missing intervals as zero. See [Lesson 4](lessons/04_portfolio_risk.md).
 
 See the [v0.4 portfolio report](examples/PORTFOLIO_REPORT.md) for 380 evaluation intervals, initial frontier and tail risk estimates, and 10 versus 25 bps cost sensitivity. All three portfolios lost money in this historical excerpt. The minimum-variance allocation reduced observed volatility; the mean-variance utility model underperformed. These are conditional research findings, not investment recommendations.
+
+## v0.5: Advanced research and robustness
+
+Repeat the fixed v0.4 allocation rules in the separate 2002–2003 H.10 excerpt (522 date rows). The 120-return lookback, 20-interval rebalance, 5% weight grid, gamma=5 and base 10-bps one-way cost remain fixed. Model state is initialized on the new period's own warm-up data; no 2000–2001 observations are used. This is a retrospective replication, not a prospective blind experiment. The v0.5 diagnostics themselves are exploratory.
+
+- Factor attribution: trailing-window OLS EUR/USD return on the average GBP/USD and AUD/USD return (excluding EUR), estimating alpha and beta on strictly prior returns. The realized contemporaneous factor is used only for conditional attribution, not claimed as a forecast or causal driver.
+- Volatility regime: recent 20-return basket volatility versus the median of earlier 20-return windows in the 120-return history. High/low labels are calculated strictly before the evaluation interval.
+- Daily risk: historical VaR/ES and zero-mean EWMA-normal VaR (decay 0.94), using prior asset return vectors evaluated under the current portfolio weights. Compare actual gross-loss breaches on every evaluation interval, including by regime.
+- Paired circular moving-block bootstrap: 2,000 seeded resamples of already-evaluated net-return differences versus equal weight, fixed block sizes 5, 10 and 20. Report 95% percentile intervals of annualized arithmetic mean difference, not a confidence interval for compounded performance or a refitted strategy.
+- Execution sensitivity: reprice identical weight/turnover paths at 0, 10, 25 and 50 bps plus an illustrative volatility/turnover impact proxy. No actual order book, liquidity, spread, or fill data is available; the proxy is hypothetical and does not establish real trading costs.
+
+Outputs: `summary.json`, `paths.csv`, `factor_attribution.csv`, `daily_risk.csv`, `sensitivity.csv`. Input hash and experiment settings are recorded; fixed historical sample is documented in [sources](examples/SOURCES.md). See [Lesson 5](lessons/05_robustness.md). Annualization is approximate, FX carry and point-in-time publication availability remain unverified, and the bootstrap cannot account for parameter selection or regime changes.
+
+See the [v0.5 robustness report](examples/ROBUSTNESS_REPORT.md): on the distinct evaluation period, minimum variance again reduced realized volatility, while equal weight had the highest retrospective total return. All paired block-bootstrap intervals for mean differences include zero. Daily risk diagnostics and cost sensitivity are reported without claiming statistical significance or live profitability.
