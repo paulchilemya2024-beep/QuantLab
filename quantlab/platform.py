@@ -7,6 +7,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -115,15 +116,16 @@ class Store:
                     subprocess.run(cmd,cwd=PROJECT,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=180)
                 if not (destination/'summary.json').is_file(): raise RuntimeError('Stage did not produce a summary')
             if code!=fingerprint(): raise RuntimeError('Research source files changed during experiment')
-            manifest={'id':rid,'version':__version__,'python':sys.version.split()[0], 'config':config,
+            manifest={'schema':2,'id':rid,'version':__version__,'python':sys.version.split()[0], 'config':config,
                       'sources':code,'artifacts':[]}
             for stage in PROFILES[config['profile']]:
                 for file in sorted((root/stage).iterdir()):
                     if file.is_file() and file.suffix in ('.json','.csv','.log'):
                         manifest['artifacts'].append({'stage':stage,'file':file.name,'size':file.stat().st_size,'sha256':sha(file)})
             bundle=build_dashboard(root, config['profile'])
-            (root/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
             (root/'dashboard.json').write_text(json.dumps(bundle,allow_nan=False),encoding='utf-8')
+            manifest['dashboard_sha256']=sha(root/'dashboard.json')
+            (root/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
             self.update(rid,'succeeded')
         except Exception as exc:
             # A failed run retains logs and metadata, without pretending its outputs are complete.
@@ -138,16 +140,62 @@ class Store:
             row['manifest']=json.loads((root/'manifest.json').read_text(encoding='utf-8'))
         return row
 
+    def verify(self,rid):
+        """Verify the recorded output set against its manifest, without trusting paths."""
+        row=self.get(rid)
+        if not row or row['status']!='succeeded':
+            return {'ok':False,'id':rid,'errors':['Run is missing or not completed'],'checked':0}
+        root=self.root/rid
+        errors=[]; checked=0; dashboard_verified=None; source_match=None
+        try:
+            manifest=json.loads((root/'manifest.json').read_text(encoding='utf-8'))
+            schema=manifest.get('schema',1)
+            if schema not in (1,2) or manifest.get('id')!=rid or manifest.get('version')!=row['version'] or manifest.get('config')!=row['config']:
+                raise ValueError('Manifest identity or schema mismatch')
+            source_match=manifest['sources']==fingerprint()
+            seen=set()
+            for item in manifest['artifacts']:
+                stage,name=item['stage'],item['file']
+                if stage not in STAGES or not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*\.(csv|json|log)',name):
+                    raise ValueError('Invalid manifest artifact path')
+                key=(stage,name)
+                if key in seen: raise ValueError('Duplicate artifact')
+                seen.add(key)
+                p=root/stage/name
+                if p.is_symlink() or p.parent.is_symlink() or not p.is_file():
+                    errors.append(f'Missing or invalid file: {stage}/{name}')
+                elif p.stat().st_size!=item['size'] or sha(p)!=item['sha256']:
+                    errors.append(f'Hash or size mismatch: {stage}/{name}')
+                else: checked+=1
+            if schema==2:
+                expected=set(PROFILES[row['config']['profile']])
+                actual={stage for stage,_ in seen}
+                if actual!=expected:errors.append('Stage coverage mismatch')
+                for stage in expected:
+                    if (stage,'summary.json') not in seen:errors.append(f'Missing summary listing: {stage}')
+                    folder=root/stage
+                    if folder.is_dir() and not folder.is_symlink():
+                        for item in folder.iterdir():
+                            if item.suffix in ('.csv','.json','.log') and (stage,item.name) not in seen:
+                                errors.append(f'Unexpected artifact: {stage}/{item.name}')
+                dashboard=root/'dashboard.json'
+                dashboard_verified=dashboard.is_file() and not dashboard.is_symlink() and sha(dashboard)==manifest.get('dashboard_sha256')
+                if not dashboard_verified:errors.append('Dashboard hash mismatch')
+        except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
+            errors.append(f'Invalid manifest: {exc}')
+        return {'id':rid,'ok':not errors,'checked':checked,'errors':errors,
+                'dashboard_verified':dashboard_verified,'current_sources_match':source_match}
+
     def artifact(self,rid,stage,name):
         row=self.get(rid)
-        if not row or row['status']!='succeeded' or stage not in STAGES:
+        if not row or row['status']!='succeeded' or stage not in STAGES or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*\.(csv|json|log)',name):
             return None
         root=self.root/rid
         manifest=json.loads((root/'manifest.json').read_text(encoding='utf-8'))
         item=next((a for a in manifest['artifacts'] if a['stage']==stage and a['file']==name),None)
         if item is None: return None
         path=root/stage/name
-        if not path.is_file() or sha(path)!=item['sha256']: return None
+        if path.is_symlink() or path.parent.is_symlink() or not path.is_file() or path.stat().st_size!=item['size'] or sha(path)!=item['sha256']: return None
         return path
 
 
@@ -199,7 +247,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version='QuantLab/0.9'
+    server_version='QuantLab/1.0'
     def send_bytes(self,status,data,mime,filename=None):
         self.send_response(status); self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(data))); self.send_header('Cache-Control','no-store')
@@ -226,6 +274,8 @@ class Handler(BaseHTTPRequestHandler):
         parts=self.path.split('/')
         if len(parts)==4 and parts[:3]==['','api','runs']:
             row=self.server.store.detail(parts[3]); return self.respond(200 if row else 404,row or {'error':'Run not found'})
+        if len(parts)==5 and parts[:3]==['','api','runs'] and parts[4]=='verify':
+            result=self.server.store.verify(parts[3]); return self.respond(200 if result['ok'] else 409,result)
         if len(parts)==7 and parts[:3]==['','api','runs'] and parts[4]=='artifact':
             path=self.server.store.artifact(parts[3],parts[5],parts[6])
             if path: return self.send_bytes(200,path.read_bytes(),'application/octet-stream',path.name)
@@ -255,18 +305,24 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser(description='QuantLab local experiment platform')
-    p.add_argument('action',choices=('run','serve','list'))
-    p.add_argument('--root',type=Path,default=Path('reports/platform'))
+    p.add_argument('action',choices=('run','serve','list','verify'))
+    p.add_argument('--root',type=Path,default=Path(os.getenv('QUANTLAB_ROOT','reports/platform')))
     p.add_argument('--profile',choices=PROFILES,default='full'); p.add_argument('--cost-bps',type=float,default=10)
     p.add_argument('--gamma',type=float,default=5); p.add_argument('--port',type=int,default=8765)
+    p.add_argument('--run-id'); p.add_argument('--bind',choices=('127.0.0.1','0.0.0.0'),default='127.0.0.1')
     args=p.parse_args(); store=Store(args.root)
     if args.action=='list': print(json.dumps(store.list(),indent=2)); return
+    if args.action=='verify':
+        if not args.run_id: p.error('verify requires --run-id')
+        result=store.verify(args.run_id); print(json.dumps(result,indent=2))
+        if not result['ok']: raise SystemExit(1)
+        return
     if args.action=='run':
         rid=store.create({'profile':args.profile,'cost_bps':args.cost_bps,'gamma':args.gamma})
         result=store.execute(rid); print(json.dumps(result,indent=2))
         if result['status']!='succeeded': raise SystemExit(1)
         return
-    with LocalServer(('127.0.0.1',args.port),store) as server:
+    with LocalServer((args.bind,args.port),store) as server:
         print(f'QuantLab running at http://127.0.0.1:{server.server_port}',flush=True)
         try: server.serve_forever()
         except KeyboardInterrupt: pass

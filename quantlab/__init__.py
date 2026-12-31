@@ -1,2 +1,2 @@
-"""QuantLab: reproducible educational quantitative research."""
-__version__ = "0.9.0"
+"""QuantLab: reproducible quantitative research and execution simulation."""
+__version__ = "1.0.0"

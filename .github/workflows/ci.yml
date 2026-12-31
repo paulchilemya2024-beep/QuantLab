@@ -42,3 +42,36 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m native.validate --count 10000
+
+  release-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m quantlab.release --root reports/release_validation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-validation
+          path: reports/release_validation/release_validation.json
+  container-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config
+      - run: docker compose build
+      - run: docker compose run --rm workbench run --profile derivatives
+      - run: docker compose up -d
+      - run: curl --fail --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8765/api/health
+      - run: |
+          python - <<'PY'
+          import json, urllib.request
+          base = 'http://127.0.0.1:8765'
+          runs = json.load(urllib.request.urlopen(base+'/api/runs'))
+          assert runs and runs[0]['status'] == 'succeeded'
+          v = json.load(urllib.request.urlopen(base+'/api/runs/'+runs[0]['id']+'/verify'))
+          assert v['ok'] and v['dashboard_verified']
+          PY
+      - if: always()
+        run: docker compose down

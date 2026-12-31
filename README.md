@@ -1,8 +1,76 @@
 # QuantLab | Quantitative Research & Backtesting
 
-**v0.9 | Quantitative research, derivatives, market microstructure and execution simulation.**
+**v1.0 | Integrated quantitative research and execution workbench.**
 
 A quantitative research platform for financial time series, machine learning evaluation, portfolio risk, and execution assumptions. No live trading. The v0.1 backtest uses fictional prices by default. The v0.2 research module includes a small documented Federal Reserve H.10 spot FX excerpt, separate from the backtest. No claims of predictive edge or live market performance.
+
+## Quick start
+
+No credentials or third-party Python dependencies are needed for the core research workflow.
+
+```powershell
+py -m quantlab.platform run --profile full
+py -m quantlab.platform serve
+```
+
+Open **http://127.0.0.1:8765**. Select a completed experiment to view portfolio risk, model diagnostics, derivatives, order-book statistics and execution scenarios. The workbench records parameters, output provenance and artifact hashes. It is local-only by default.
+
+![QuantLab v1.0 workbench with completed full experiment and historical portfolio chart](examples/workbench.png)
+
+### Container workflow
+
+```powershell
+docker compose build
+docker compose run --rm workbench run --profile full
+docker compose up -d
+# Open http://127.0.0.1:8765
+docker compose down
+```
+
+The container runs as a non-root user, persists experiment records in a named volume, and publishes its port on host loopback only. The container binds internally to 0.0.0.0; do not expose it publicly. The native C++ validation and optional XGBoost are separate workflows, not part of the minimal image. Docker Desktop or a working Docker Engine is required.
+
+## Research suite
+
+| Module | Pipeline | Evidence |
+|---|---|---|
+| Backtesting | Deterministic signal and cost simulation | Strategy/benchmark reports |
+| Financial statistics | Historical Federal Reserve FX alignment and covariance | [Research report](examples/RESEARCH_REPORT.md) |
+| Forecasting | Chronological ridge/logistic benchmarks | [ML report](examples/ML_REPORT.md) |
+| Portfolio | Long-only grid, risk and frontier | [Portfolio report](examples/PORTFOLIO_REPORT.md) |
+| Robustness | Distinct-period diagnostics and bootstrap | [Robustness report](examples/ROBUSTNESS_REPORT.md) |
+| Derivatives | Black-Scholes, CRR, Monte Carlo, Greeks | Model convergence artifacts |
+| Microstructure | Python/C++ order-book replay | [Native validation](examples/MICROSTRUCTURE_REPORT.md) |
+| Execution | Virtual event queue, fills, FIFO and P&L | [Execution report](examples/EXECUTION_REPORT.md) |
+
+```mermaid
+flowchart LR
+  B[Research dashboard] --> A[HTTP API]
+  A --> R[(SQLite experiment registry)]
+  A --> W[Research worker]
+  W --> S[Eight Python research modules]
+  S --> D[(Run-specific CSV and JSON)]
+  S --> H[SHA-256 manifest]
+  D --> A
+  H --> A
+  M[Seeded market events] --> C[C++17 matching engine]
+  M --> P[Python reference book]
+  C --> V[Exact replay validation]
+  P --> V
+  P --> S
+```
+
+## Release validation
+
+```powershell
+py -m unittest discover -s tests -v
+py -m quantlab.release --root reports/release_validation
+py -m native.validate --count 10000
+py -m quantlab.platform verify --root reports/release_validation --run-id RUN_ID
+```
+
+The release integration test submits a real asynchronous HTTP experiment, downloads each file and verifies its SHA-256 and size, runs the same profile again, and compares every CSV/JSON artifact and dashboard byte hash. Execution logs are integrity-checked but excluded from determinism comparison. This is a same-machine/runtime reproducibility check, not a cross-platform numerical identity guarantee. The verification command detects missing, changed and unexpected listed-format artifacts and changed dashboards for v1.0 runs; it distinguishes current source fingerprints from recorded ones. Older runs lack a dashboard hash. A manifest is a local integrity record, not a signed or tamper-proof audit trail.
+
+See [v1.0 release validation](examples/RELEASE_VALIDATION.md) and [CHANGELOG](CHANGELOG.md). CI exercises Python on Windows/Linux, an independent C++ replay, optional XGBoost, the integrated release check, and a container smoke test.
 
 ## Run (Windows PowerShell)
 
@@ -118,7 +186,7 @@ flowchart LR
 
 Profiles: `full` (all stages), `portfolio` (customizable cost/risk aversion), `ml`, `robustness`, `derivatives`, `microstructure`, `execution`. The API creates a unique run directory and records UTC times, stage status, parameters, version and errors in SQLite. A completed run is not rerunnable under the same ID; create a new ID. Artifacts include execution logs and summary files; the manifest stores code/data and artifact hashes. `GET /api/health`, `GET /api/runs`, `GET /api/runs/{id}`, `POST /api/runs` (JSON `{"profile":"portfolio","cost_bps":10,"gamma":5}`), and `GET /api/runs/{id}/artifact/{stage}/{filename}` are supported. Downloads are allowlisted and hash-verified. Run outputs under `reports/platform/` are ignored by Git. `py -m quantlab.platform list` lists recent experiments.
 
-This is a local research workbench, not a secure production service. It is loopback-only, has no user authentication, durable distributed queue, interrupted-run recovery, or live-data feeds. Server shutdown during a job may leave a running record. Forecast monitoring is retrospective, not a live alert system. All FX studies retain the limitations documented in earlier versions.
+This is a local research workbench, not a secure production service. Its default listener is loopback-only, and the container publishes to host loopback. It has no user authentication, durable distributed queue, interrupted-run recovery, or live-data feeds. Server shutdown during a job may leave a running record. Forecast monitoring is retrospective, not a live alert system. All FX studies retain the limitations documented in earlier versions.
 
 
 ## v0.7 | Derivatives pricing lab
