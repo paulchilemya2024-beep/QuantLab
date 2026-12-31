@@ -19,8 +19,8 @@ from . import __version__
 PROJECT = Path(__file__).resolve().parents[1]
 WEB = Path(__file__).resolve().parent / 'web'
 STAGES = {'backtest':'quantlab','statistics':'quantlab.research','ml':'quantlab.ml',
-          'portfolio':'quantlab.portfolio','robustness':'quantlab.robustness','derivatives':'quantlab.derivatives'}
-PROFILES = {'full':tuple(STAGES), 'portfolio':('portfolio',), 'ml':('ml',), 'robustness':('robustness',), 'derivatives':('derivatives',)}
+          'portfolio':'quantlab.portfolio','robustness':'quantlab.robustness','derivatives':'quantlab.derivatives','microstructure':'quantlab.microstructure'}
+PROFILES = {'full':tuple(STAGES), 'portfolio':('portfolio',), 'ml':('ml',), 'robustness':('robustness',), 'derivatives':('derivatives',), 'microstructure':('microstructure',)}
 ID = re.compile(r'^[0-9a-f]{32}$')
 
 
@@ -180,6 +180,10 @@ def build_dashboard(root,profile):
         charts['derivatives_convergence'] = [
             {k: (v if k in ('kind','method') else float(v) if v else None) for k,v in row.items()}
             for row in csv_rows(root/'derivatives'/'convergence.csv')]
+    if 'microstructure' in summaries:
+        charts['microstructure'] = [
+            {k:(v if k=='event' else int(v) if v else None) for k,v in row.items()}
+            for row in csv_rows(root/'microstructure'/'snapshots.csv')]
     return {'summaries':summaries,'charts':charts}
 
 
@@ -191,7 +195,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version='QuantLab/0.7'
+    server_version='QuantLab/0.8'
     def send_bytes(self,status,data,mime,filename=None):
         self.send_response(status); self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(data))); self.send_header('Cache-Control','no-store')
