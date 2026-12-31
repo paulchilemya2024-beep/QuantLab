@@ -19,6 +19,8 @@ jobs:
       - run: python -m quantlab.robustness --out reports/ci_robustness
       - run: python -m quantlab.derivatives --out reports/ci_derivatives
       - run: python -m quantlab.microstructure --out reports/ci_microstructure
+      - run: python -m quantlab.execution --out reports/ci_execution
+      - run: python -m quantlab.platform run --profile execution --root reports/ci_platform
       - run: python -m quantlab.platform run --profile microstructure --root reports/ci_platform
       - run: python -m quantlab.platform run --profile portfolio --root reports/ci_platform
       - run: python -m quantlab.platform run --profile derivatives --root reports/ci_platform

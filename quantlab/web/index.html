@@ -16,9 +16,10 @@
       <button class="nav" data-view="risk">Portfolio risk</button>
       <button class="nav" data-view="derivatives">Options pricing</button>
       <button class="nav" data-view="microstructure">Market microstructure</button>
+      <button class="nav" data-view="execution">Execution simulation</button>
       <button class="nav" data-view="experiments">Experiment history</button>
     </nav>
-    <div class="side-bottom"><span class="status-dot"></span> Local workspace <small>v0.8 · Historical research only</small></div>
+    <div class="side-bottom"><span class="status-dot"></span> Local workspace <small>v0.9 · Historical research only</small></div>
   </aside>
   <main>
     <header class="topbar"><div><p class="eyebrow">QUANTITATIVE RESEARCH</p><h1 id="page-title">Research overview</h1></div><div class="top-actions"><span id="server-status" role="status">Connecting</span><button id="open-run" class="primary">+ New experiment</button></div></header>
@@ -31,7 +32,7 @@
     <form id="run-form">
       <div class="dialog-heading"><h2>New research experiment</h2><button type="button" id="close-run" class="icon-button" aria-label="Close">×</button></div>
       <label for="profile">Research profile</label>
-      <select id="profile"><option value="full">Full research pipeline (v0.1–v0.5)</option><option value="portfolio">Portfolio optimization</option><option value="ml">Financial ML evaluation</option><option value="robustness">Robustness replication</option><option value="derivatives">Options pricing (hypothetical contract)</option><option value="microstructure">Order book replay (synthetic events)</option></select>
+      <select id="profile"><option value="full">Full research pipeline (v0.1–v0.5)</option><option value="portfolio">Portfolio optimization</option><option value="ml">Financial ML evaluation</option><option value="robustness">Robustness replication</option><option value="derivatives">Options pricing (hypothetical contract)</option><option value="microstructure">Order book replay (synthetic events)</option><option value="execution">Execution simulation (synthetic events)</option></select>
       <div id="portfolio-inputs" hidden><div class="input-grid"><label>Cost (bps)<input id="cost" type="number" min="0" max="100" step="0.5" value="10"></label><label>Risk aversion (γ)<input id="gamma" type="number" min="0.1" max="50" step="0.1" value="5"></label></div></div>
       <p>Every experiment creates a separate run ID, source fingerprint, stage output and artifact manifest.</p>
       <button type="submit" class="primary" id="submit-run">Run experiment</button>

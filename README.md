@@ -1,6 +1,6 @@
 # QuantLab | Quantitative Research & Backtesting
 
-**v0.8 | Quantitative research, derivatives analytics and market microstructure.**
+**v0.9 | Quantitative research, derivatives, market microstructure and execution simulation.**
 
 A quantitative research platform for financial time series, machine learning evaluation, portfolio risk, and execution assumptions. No live trading. The v0.1 backtest uses fictional prices by default. The v0.2 research module includes a small documented Federal Reserve H.10 spot FX excerpt, separate from the backtest. No claims of predictive edge or live market performance.
 
@@ -18,6 +18,7 @@ py -m quantlab.portfolio --out reports/portfolio
 py -m quantlab.robustness --out reports/robustness
 py -m quantlab.derivatives --out reports/derivatives
 py -m quantlab.microstructure --out reports/microstructure
+py -m quantlab.execution --out reports/execution
 ```
 
 On Linux/macOS replace `py` with `python3`. No external packages required for the core Python modules. Reports include SHA-256 provenance, period-level simulated trades and equity for strategy and benchmark, forecast records and JSON summaries. Output files are regenerated on each run in the selected directory.
@@ -115,7 +116,7 @@ flowchart LR
   Manifest --> API
 ```
 
-Profiles: `full` (all stages), `portfolio` (customizable cost/risk aversion), `ml`, `robustness`, `derivatives`, `microstructure`. The API creates a unique run directory and records UTC times, stage status, parameters, version and errors in SQLite. A completed run is not rerunnable under the same ID; create a new ID. Artifacts include execution logs and summary files; the manifest stores code/data and artifact hashes. `GET /api/health`, `GET /api/runs`, `GET /api/runs/{id}`, `POST /api/runs` (JSON `{"profile":"portfolio","cost_bps":10,"gamma":5}`), and `GET /api/runs/{id}/artifact/{stage}/{filename}` are supported. Downloads are allowlisted and hash-verified. Run outputs under `reports/platform/` are ignored by Git. `py -m quantlab.platform list` lists recent experiments.
+Profiles: `full` (all stages), `portfolio` (customizable cost/risk aversion), `ml`, `robustness`, `derivatives`, `microstructure`, `execution`. The API creates a unique run directory and records UTC times, stage status, parameters, version and errors in SQLite. A completed run is not rerunnable under the same ID; create a new ID. Artifacts include execution logs and summary files; the manifest stores code/data and artifact hashes. `GET /api/health`, `GET /api/runs`, `GET /api/runs/{id}`, `POST /api/runs` (JSON `{"profile":"portfolio","cost_bps":10,"gamma":5}`), and `GET /api/runs/{id}/artifact/{stage}/{filename}` are supported. Downloads are allowlisted and hash-verified. Run outputs under `reports/platform/` are ignored by Git. `py -m quantlab.platform list` lists recent experiments.
 
 This is a local research workbench, not a secure production service. It is loopback-only, has no user authentication, durable distributed queue, interrupted-run recovery, or live-data feeds. Server shutdown during a job may leave a running record. Forecast monitoring is retrospective, not a live alert system. All FX studies retain the limitations documented in earlier versions.
 
@@ -130,7 +131,7 @@ py -m quantlab.platform run --profile derivatives
 py -m quantlab.platform serve
 ```
 
-Open the Options pricing view. The full pipeline includes seven research stages, while the derivatives profile runs only options pricing using the default contract. Use the standalone CLI for alternate contract inputs. No observed prices, market calibration, live trading or claims of investment performance. Expired contracts and extreme numeric inputs are outside the supported domain.
+Open the Options pricing view. The full pipeline includes eight research stages, while the derivatives profile runs only options pricing using the default contract. Use the standalone CLI for alternate contract inputs. No observed prices, market calibration, live trading or claims of investment performance. Expired contracts and extreme numeric inputs are outside the supported domain.
 
 
 ## v0.8 | Market microstructure and native order matching
@@ -149,3 +150,20 @@ py -m native.validate --count 10000
 The native validation command requires a C++17 compiler (default g++); pass --compiler to select a compatible GCC/Clang executable. It compiles with -O3, checks all fill and snapshot records against the Python reference on three independently seeded event streams, then measures a repeated in-memory replay with a quantity checksum. See [native validation report](examples/MICROSTRUCTURE_REPORT.md). The dashboard uses the portable Python engine, not the native binary.
 
 Event CSV schema: event,id,side,price_ticks,quantity. Canonical unquoted rows; ADD uses B/S, positive price and quantity, MARKET uses B/S, price 0 and positive quantity, CANCEL uses the resting order ID, side -, price 0, quantity 0. Input integers are bounded at 1 billion and IDs positive. Use --csv to replay a valid stream. Artifacts include events.csv, fills.csv, snapshots.csv and summary.json. The simulation does not model exchange/network latency, participant identities, hidden liquidity, auction rules, actual market data or market impact beyond consuming existing synthetic book depth.
+
+
+## v0.9 | Event-driven execution simulation
+
+The execution module uses the portable v0.8 price-time-priority book, a virtual millisecond clock and a heap queue ordered by event time, event priority and insertion sequence. Every millisecond a seeded quote tape refreshes three price levels on either side and may submit a small noise market order. Market refresh precedes previously scheduled arrivals at equal timestamps; quote capture precedes observation delivery, and marking follows both. A zero-delay arrival scheduled by a decision runs after that decision, before the mark. No decisions access uncaptured or undelivered observations. Each scenario has its own book and ledger but the same seeded exogenous quote instructions.
+
+A fixed demonstration rule targets either zero or the long-only inventory cap based on the sign of the change between delivered midpoints, with at most one order pending. Market orders consume available depth on arrival, not on decision; unmatched remainder is canceled. Position changes on fills only. Orders that would arrive after the horizon are not submitted. A FIFO ledger records realized and unrealized P&L, including proportional per-fill fees, using integer tick-basis-point monetary units internally. Equity P&L = cash change + marked inventory = realized + unrealized. Initial cash change is zero, no capital constraint is modeled, no terminal liquidation; last two-sided midpoint is used when either quote is absent and mark age is reported.
+
+Signed adverse slippage uses executed prices versus the **observed** midpoint, weighted by filled units. For orders with an arrival midpoint it is decomposed into observed-to-arrival price movement and arrival-midpoint-to-fill liquidity cost. Fees are separate. Simulated delays are virtual, not measured network or exchange latency. The comparison retains scenario-specific strategy trajectories and order quantities, so it does not isolate a causal delay effect.
+
+```powershell
+py -m quantlab.execution --steps 400 --seed 42 --fee-bps 2 --delays 0 2 5 --out reports/execution
+py -m quantlab.platform run --profile execution
+py -m quantlab.platform serve
+```
+
+The dashboard shows marked P&L, inventory, fill ratio, slippage and a movement/liquidity breakdown. Outputs: `market_tape.csv`, `noise_orders.csv`, `observations.csv`, `orders.csv`, `fills.csv`, `equity.csv`, `summary.json`. The standalone CLI supports alternate synthetic settings; platform uses the fixed default scenarios. See [execution validation report](examples/EXECUTION_REPORT.md). The simulation uses artificial liquidity replacement, no real prices, no venue routing or endogenous participant response other than depletion of the book before the next refresh, no capital limit, and no predictive edge claim.

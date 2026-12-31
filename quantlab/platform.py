@@ -19,8 +19,8 @@ from . import __version__
 PROJECT = Path(__file__).resolve().parents[1]
 WEB = Path(__file__).resolve().parent / 'web'
 STAGES = {'backtest':'quantlab','statistics':'quantlab.research','ml':'quantlab.ml',
-          'portfolio':'quantlab.portfolio','robustness':'quantlab.robustness','derivatives':'quantlab.derivatives','microstructure':'quantlab.microstructure'}
-PROFILES = {'full':tuple(STAGES), 'portfolio':('portfolio',), 'ml':('ml',), 'robustness':('robustness',), 'derivatives':('derivatives',), 'microstructure':('microstructure',)}
+          'portfolio':'quantlab.portfolio','robustness':'quantlab.robustness','derivatives':'quantlab.derivatives','microstructure':'quantlab.microstructure','execution':'quantlab.execution'}
+PROFILES = {'full':tuple(STAGES), 'portfolio':('portfolio',), 'ml':('ml',), 'robustness':('robustness',), 'derivatives':('derivatives',), 'microstructure':('microstructure',), 'execution':('execution',)}
 ID = re.compile(r'^[0-9a-f]{32}$')
 
 
@@ -184,6 +184,10 @@ def build_dashboard(root,profile):
         charts['microstructure'] = [
             {k:(v if k=='event' else int(v) if v else None) for k,v in row.items()}
             for row in csv_rows(root/'microstructure'/'snapshots.csv')]
+    if 'execution' in summaries:
+        charts['execution'] = [
+            {k:(v if k=='scenario' else float(v)) for k,v in row.items()}
+            for row in csv_rows(root/'execution'/'equity.csv')]
     return {'summaries':summaries,'charts':charts}
 
 
@@ -195,7 +199,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version='QuantLab/0.8'
+    server_version='QuantLab/0.9'
     def send_bytes(self,status,data,mime,filename=None):
         self.send_response(status); self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(data))); self.send_header('Cache-Control','no-store')
