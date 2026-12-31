@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuantLab | Research Workbench</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="QuantLab home"><div class="logo">QL</div><div>QuantLab<small>Research workbench</small></div></a>
+    <nav aria-label="Research views">
+      <button class="nav active" data-view="overview">Overview</button>
+      <button class="nav" data-view="ml">Forecast evaluation</button>
+      <button class="nav" data-view="risk">Portfolio risk</button>
+      <button class="nav" data-view="experiments">Experiment history</button>
+    </nav>
+    <div class="side-bottom"><span class="status-dot"></span> Local workspace <small>v0.6 · Historical research only</small></div>
+  </aside>
+  <main>
+    <header class="topbar"><div><p class="eyebrow">QUANTITATIVE RESEARCH</p><h1 id="page-title">Research overview</h1></div><div class="top-actions"><span id="server-status" role="status">Connecting</span><button id="open-run" class="primary">+ New experiment</button></div></header>
+    <div id="message" role="status" hidden></div>
+    <section class="toolbar"><label for="run-select">Experiment</label><select id="run-select" aria-label="Select experiment"></select><span id="run-info"></span></section>
+    <section id="content" aria-live="polite"><div class="empty"><h2>Loading experiments</h2><p>Please wait.</p></div></section>
+    <footer>Historical quote observations, not executable trading prices. Research results are retrospective; no live trading or investment recommendations.</footer>
+  </main>
+  <dialog id="run-dialog">
+    <form id="run-form">
+      <div class="dialog-heading"><h2>New research experiment</h2><button type="button" id="close-run" class="icon-button" aria-label="Close">×</button></div>
+      <label for="profile">Research profile</label>
+      <select id="profile"><option value="full">Full research pipeline (v0.1–v0.5)</option><option value="portfolio">Portfolio optimization</option><option value="ml">Financial ML evaluation</option><option value="robustness">Robustness replication</option></select>
+      <div id="portfolio-inputs" hidden><div class="input-grid"><label>Cost (bps)<input id="cost" type="number" min="0" max="100" step="0.5" value="10"></label><label>Risk aversion (γ)<input id="gamma" type="number" min="0.1" max="50" step="0.1" value="5"></label></div></div>
+      <p>Every experiment creates a separate run ID, source fingerprint, stage output and artifact manifest.</p>
+      <button type="submit" class="primary" id="submit-run">Run experiment</button>
+    </form>
+  </dialog>
+</body>
+</html>

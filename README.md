@@ -1,6 +1,6 @@
 # QuantLab | Quantitative Research & Backtesting
 
-**v0.5 — Distinct-period robustness, factor exposure, rolling risk and execution sensitivity.**
+**v0.6 — Interactive local quantitative research workbench.**
 
 An educational research platform for studying financial time series, machine learning evaluation, portfolio risk, and execution assumptions. No live trading. The v0.1 backtest uses fictional prices by default. The v0.2 research module includes a small documented Federal Reserve H.10 spot FX excerpt, separate from the backtest. No claims of predictive edge or live market performance.
 
@@ -61,7 +61,7 @@ The passive benchmark begins on the same date and pays the same entry cost. Cash
 | 3 (v0.3) | Regression, forward labels, leakage, classical ML | Expanding-window forecast baselines |
 | 4 (v0.4) | Portfolio construction, covariance, drawdown, Sharpe, stress tests | Multi-asset risk engine |
 | 5 (v0.5) | Factor exposure, regime diagnostics, rolling risk, bootstrap, cost sensitivity | Distinct-period research report |
-| 6 | Reproducible pipelines and CI, interactive research dashboard | Portfolio-ready system |
+| 6 (v0.6) | Reproducible pipelines, experiment registry, research API, interactive dashboard | Local research workbench |
 
 Read [Lesson 1](lessons/01_foundations.md) before extending the code. Reproducibility and credible negative results are more valuable than a deceptively profitable backtest.
 
@@ -103,3 +103,29 @@ Repeat the fixed v0.4 allocation rules in the separate 2002–2003 H.10 excerpt 
 Outputs: `summary.json`, `paths.csv`, `factor_attribution.csv`, `daily_risk.csv`, `sensitivity.csv`. Input hash and experiment settings are recorded; fixed historical sample is documented in [sources](examples/SOURCES.md). See [Lesson 5](lessons/05_robustness.md). Annualization is approximate, FX carry and point-in-time publication availability remain unverified, and the bootstrap cannot account for parameter selection or regime changes.
 
 See the [v0.5 robustness report](examples/ROBUSTNESS_REPORT.md): on the distinct evaluation period, minimum variance again reduced realized volatility, while equal weight had the highest retrospective total return. All paired block-bootstrap intervals for mean differences include zero. Daily risk diagnostics and cost sensitivity are reported without claiming statistical significance or live profitability.
+
+## v0.6: Open the interactive workbench
+
+```powershell
+py -m quantlab.platform run --profile full
+py -m quantlab.platform serve
+```
+
+Visit **http://127.0.0.1:8765**. The overview compares historical equity paths, risk and strategy outcomes. Forecast evaluation shows fold-level RMSE, regression/probability benchmarks and training cutoff audits. Portfolio risk shows VaR breaches, bootstrap intervals, cost sensitivity, the initial frontier and factor attribution. New experiment launches an async run; experiment history selects completed runs and downloads artifacts. No external libraries, API credentials, market data service, or network access required. Core ML remains from-scratch ridge/logistic; optional XGBoost is separate. If port 8765 is occupied, use `--port 8766` and open the corresponding local URL.
+
+```mermaid
+flowchart LR
+  UI[Browser dashboard] -->|HTTP JSON| API[Loopback research API]
+  API --> DB[(SQLite run registry)]
+  API --> Worker[Single server worker]
+  Worker --> CLI[Existing research modules v0.1–v0.5]
+  Data[(Historical FX and synthetic fixtures)] --> CLI
+  CLI --> Store[Run-specific CSV JSON logs]
+  Worker --> Manifest[Source and artifact SHA-256 manifest]
+  Store --> API
+  Manifest --> API
+```
+
+Profiles: `full` (all stages), `portfolio` (customizable cost/risk aversion), `ml`, `robustness`. The API creates a unique run directory and records UTC times, stage status, parameters, version and errors in SQLite. A completed run is not rerunnable under the same ID; create a new ID. Artifacts include execution logs and summary files; the manifest stores code/data and artifact hashes. `GET /api/health`, `GET /api/runs`, `GET /api/runs/{id}`, `POST /api/runs` (JSON `{"profile":"portfolio","cost_bps":10,"gamma":5}`), and `GET /api/runs/{id}/artifact/{stage}/{filename}` are supported. Downloads are allowlisted and hash-verified. Run outputs under `reports/platform/` are ignored by Git. `py -m quantlab.platform list` lists recent experiments.
+
+This is a local educational workbench, not a secure production service. It is loopback-only, has no user authentication, durable distributed queue, interrupted-run recovery, or live-data feeds. Server shutdown during a job may leave a running record. Forecast monitoring is retrospective, not a live alert system. All FX studies retain the limitations documented in earlier versions. See [Lesson 6](lessons/06_research_platform.md).

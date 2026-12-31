@@ -17,6 +17,7 @@ jobs:
       - run: python -m quantlab.ml --out reports/ci_ml
       - run: python -m quantlab.portfolio --out reports/ci_portfolio
       - run: python -m quantlab.robustness --out reports/ci_robustness
+      - run: python -m quantlab.platform run --profile portfolio --root reports/ci_platform
   optional-xgboost:
     runs-on: ubuntu-latest
     steps:
