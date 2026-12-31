@@ -30,3 +30,5 @@ Earlier native benchmark: C++17 vs Python exact fill and snapshot parity across 
 Docker daemon was unavailable locally, so the image build and container runtime have not been validated on this machine. GitHub Actions includes container smoke and full release validation jobs. No live market data, exchange connection or production trading claims.
 
 A desktop-sized headless Edge session loaded the live local API, rendered the suite and portfolio chart, and produced [a screenshot](workbench.png). Individual interactive views were not exhaustively browser-tested.
+
+Initial GitHub Actions run: native replay, Ubuntu tests and release integration succeeded. The image build and containerized derivatives run succeeded, but the immediate host HTTP probe experienced a connection reset. The optional XGBoost run failed because scikit-learn was missing. The follow-up workflow waits for container health and retries transient connection errors; optional dependencies now pin scikit-learn. Remote revalidation is required.
