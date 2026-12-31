@@ -16,6 +16,7 @@ py -m quantlab.research --out reports/research
 py -m quantlab.ml --out reports/ml
 py -m quantlab.portfolio --out reports/portfolio
 py -m quantlab.robustness --out reports/robustness
+py -m quantlab.derivatives --out reports/derivatives
 ```
 
 On Linux/macOS replace `py` with `python3`. No external packages required for core v0.5. Reports include SHA-256 provenance, period-level simulated trades and equity for strategy and benchmark, forecast records and JSON summaries. Output files are regenerated on each run in the selected directory.
@@ -129,3 +130,16 @@ flowchart LR
 Profiles: `full` (all stages), `portfolio` (customizable cost/risk aversion), `ml`, `robustness`. The API creates a unique run directory and records UTC times, stage status, parameters, version and errors in SQLite. A completed run is not rerunnable under the same ID; create a new ID. Artifacts include execution logs and summary files; the manifest stores code/data and artifact hashes. `GET /api/health`, `GET /api/runs`, `GET /api/runs/{id}`, `POST /api/runs` (JSON `{"profile":"portfolio","cost_bps":10,"gamma":5}`), and `GET /api/runs/{id}/artifact/{stage}/{filename}` are supported. Downloads are allowlisted and hash-verified. Run outputs under `reports/platform/` are ignored by Git. `py -m quantlab.platform list` lists recent experiments.
 
 This is a local educational workbench, not a secure production service. It is loopback-only, has no user authentication, durable distributed queue, interrupted-run recovery, or live-data feeds. Server shutdown during a job may leave a running record. Forecast monitoring is retrospective, not a live alert system. All FX studies retain the limitations documented in earlier versions. See [Lesson 6](lessons/06_research_platform.md).
+
+
+## v0.7 | Derivatives pricing lab
+
+Model hypothetical European calls and puts with Black-Scholes-Merton, price European and American exercise with a recombining CRR tree, and compare antithetic Monte Carlo estimates with approximate 95% confidence intervals. Calculate delta, gamma, vega, theta and rho analytically, and recover volatility from synthetic European premiums by bounded bisection. Reports include pricing assumptions, put-call parity residual, convergence CSV and spot sensitivity CSV. The default example uses spot 100, strike 100, one year, 5% continuously compounded rate, 20% volatility and no dividend yield.
+
+```powershell
+py -m quantlab.derivatives --spot 105 --strike 100 --volatility 0.30 --maturity 0.5 --out reports/option_scenario
+py -m quantlab.platform run --profile derivatives
+py -m quantlab.platform serve
+```
+
+Open the Options pricing view. The full pipeline now includes six research stages, while the derivatives profile runs only options pricing using the default contract. Use the standalone CLI for alternate contract inputs. See [Lesson 7](lessons/07_derivatives.md) for equations, assumptions and interview exercises. No observed prices, market calibration, live trading or claims of investment performance. Expired contracts and extreme numeric inputs are outside the supported domain.

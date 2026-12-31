@@ -19,8 +19,8 @@ from . import __version__
 PROJECT = Path(__file__).resolve().parents[1]
 WEB = Path(__file__).resolve().parent / 'web'
 STAGES = {'backtest':'quantlab','statistics':'quantlab.research','ml':'quantlab.ml',
-          'portfolio':'quantlab.portfolio','robustness':'quantlab.robustness'}
-PROFILES = {'full':tuple(STAGES), 'portfolio':('portfolio',), 'ml':('ml',), 'robustness':('robustness',)}
+          'portfolio':'quantlab.portfolio','robustness':'quantlab.robustness','derivatives':'quantlab.derivatives'}
+PROFILES = {'full':tuple(STAGES), 'portfolio':('portfolio',), 'ml':('ml',), 'robustness':('robustness',), 'derivatives':('derivatives',)}
 ID = re.compile(r'^[0-9a-f]{32}$')
 
 
@@ -173,6 +173,13 @@ def build_dashboard(root,profile):
     if 'statistics' in summaries:
         charts['statistics']=[{'date':r['end'],'eur':float(r['EUR_USD_return']),'gbp':float(r['GBP_USD_return'])}
                               for r in csv_rows(root/'statistics'/'aligned_returns.csv')]
+    if 'derivatives' in summaries:
+        charts['derivatives'] = [
+            {k: (v if k=='kind' else float(v)) for k,v in row.items()}
+            for row in csv_rows(root/'derivatives'/'spot_sensitivity.csv')]
+        charts['derivatives_convergence'] = [
+            {k: (v if k in ('kind','method') else float(v) if v else None) for k,v in row.items()}
+            for row in csv_rows(root/'derivatives'/'convergence.csv')]
     return {'summaries':summaries,'charts':charts}
 
 
@@ -184,7 +191,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version='QuantLab/0.6'
+    server_version='QuantLab/0.7'
     def send_bytes(self,status,data,mime,filename=None):
         self.send_response(status); self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(data))); self.send_header('Cache-Control','no-store')
